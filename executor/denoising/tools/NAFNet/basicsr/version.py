@@ -1,5 +1,5 @@
 # GENERATED VERSION FILE
-# TIME: Wed Sep 10 18:57:58 2025
-__version__ = '1.2.0+50cb149'
+# TIME: Sun Feb  8 12:25:35 2026
+__version__ = '1.2.0+1.4.2'
 short_version = '1.2.0'
 version_info = (1, 2, 0)

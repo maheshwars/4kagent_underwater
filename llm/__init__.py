@@ -3,6 +3,7 @@ from .depictqa import DepictQA
 from .azuregpt import AzureGPT
 from .qwen_vl import PerceptionVLMAgent
 from .llama_vision import LlamaVisionAgent
+from .deepseek_r1 import DeepSeekR1
 
 
-__all__ = ["GPT4", "AzureGPT", "DepictQA", "PerceptionVLMAgent", "LlamaVisionAgent"]
+__all__ = ["GPT4", "AzureGPT", "DepictQA", "PerceptionVLMAgent", "LlamaVisionAgent","DeepSeekR1"]

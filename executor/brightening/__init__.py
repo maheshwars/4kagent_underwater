@@ -88,7 +88,7 @@ brightening_toolbox = [
     HistogramEqualization(),
     GammaCorrection(),
     ConstantShift(),
-    FourierDiff(),
+    #FourierDiff(), #notworking
     MAXIM(subtask=subtask),
     DiffPlugin(subtask=subtask),
 ]

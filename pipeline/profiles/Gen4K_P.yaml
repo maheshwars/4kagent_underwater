@@ -7,7 +7,7 @@ Upscale4K: true
 ScaleFactor: null
 RestoreOption: null
 
-FaceRestore: true
+FaceRestore: false
 Brightening: false
 
 RestorePerference: Perception

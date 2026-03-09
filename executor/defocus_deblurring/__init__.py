@@ -150,6 +150,6 @@ defocus_deblurring_toolbox = [
     Restormer(subtask=subtask),
     DiffPlugin(subtask=subtask),
     LaKDNet(subtask=subtask),
-    # ConvIR(),
+    #ConvIR(),  #not working
     # AutoDIR(subtask=subtask),
 ]

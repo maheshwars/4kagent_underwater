@@ -5,17 +5,63 @@
 # Copyright 2018-2020 BasicSR Authors
 # ------------------------------------------------------------------------
 import torch
+
+# --- FINAL REGISTRY FIX ---
+try:
+    print("Attempting to force-register NAFNetLocal...")
+    from basicsr.utils.registry import ARCH_REGISTRY
+    import sys
+    
+    # Path where NAFNet_arch.py lives
+    arch_path = "/home/gpuuser6/maheshwar/4KAgent/executor/motion_deblurring/tools/NAFNet/basicsr/models/archs"
+    if arch_path not in sys.path:
+        sys.path.append(arch_path)
+        
+    # Import the class
+    from NAFNet_arch import NAFNetLocal
+    
+    # Force it into the registry under the exact name the config wants
+    ARCH_REGISTRY._obj_map['NAFNetLocal'] = NAFNetLocal
+    print("✅ SUCCESS: NAFNetLocal is now manually registered!")
+    
+except Exception as e:
+    print(f"❌ Registry Fix Failed: {e}")
+# --------------------------
+
+# --- INJECTION START: Manually load NAFNet Architecture ---
+import importlib.util
+import sys
+sys.path.append('/home/gpuuser6/maheshwar/4KAgent/executor/motion_deblurring/tools/NAFNet/basicsr/models/archs')
+try:
+    spec = importlib.util.spec_from_file_location("NAFNet_arch", r"/home/gpuuser6/maheshwar/4KAgent/executor/motion_deblurring/tools/NAFNet/basicsr/models/archs/NAFNet_arch.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["NAFNet_arch"] = module
+    spec.loader.exec_module(module)
+    print("Successfully loaded NAFNet_arch locally.")
+except Exception as e:
+    print(f"Failed to load NAFNet_arch: {e}")
+# --- INJECTION END ---
 import argparse
 from os import path as osp
 import yaml
 import random
 import logging
 
-from basicsr.data import create_dataloader, create_dataset
-from basicsr.models import create_model
-from basicsr.utils import FileClient, imfrombytes, img2tensor, padding, tensor2img, imwrite, get_env_info, get_root_logger, get_time_str, make_exp_dirs
+from basicsr.data import build_dataloader as create_dataloader, build_dataset as create_dataset
+from basicsr.models import build_model as create_model
+import basicsr.models.sr_model
+from basicsr.utils import FileClient, imfrombytes, img2tensor, tensor2img, imwrite, get_env_info, get_root_logger, get_time_str, make_exp_dirs
 from basicsr.utils.options import dict2str, ordered_yaml
 
+
+import torch.nn.functional as F
+
+def padding(img_lq, window_size=32):
+    _, _, h, w = img_lq.size()
+    mod_pad_h = (window_size - h % window_size) % window_size
+    mod_pad_w = (window_size - w % window_size) % window_size
+    img_lq = F.pad(img_lq, (0, mod_pad_w, 0, mod_pad_h), 'reflect')
+    return img_lq
 from basicsr.utils import set_random_seed
 from basicsr.utils.dist_util import get_dist_info, init_dist, master_only
 
@@ -146,6 +192,8 @@ def custom_test_pipeline(root_path):
 
     # create model
     # model: SRModel = build_model(opt)
+    opt['model_type'] = 'ImageRestorationModel_basicsr'  # Hotfix for BasicSR 1.4.2
+    opt['model_type'] = 'SRModel'  # Force use of SRModel because ImageRestorationModel is missing
     model = create_model(opt)
 
     for test_loader in test_loaders:

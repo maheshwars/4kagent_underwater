@@ -73,8 +73,8 @@ class MWFormer(Tool):
 
 subtask = 'dehazing'
 dehazing_toolbox = [
-    XRestormer(subtask=subtask),
-    RIDCP(),
+    XRestormer(subtask=subtask), #yes
+    #RIDCP(),           #not working
     DehazeFormer(),
     MAXIM(subtask=subtask),
     DiffPlugin(subtask=subtask),

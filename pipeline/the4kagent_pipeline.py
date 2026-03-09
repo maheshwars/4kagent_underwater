@@ -9,13 +9,16 @@ from time import localtime, strftime
 from pathlib import Path
 from typing import Union, Optional
 
+
 import torch
 from PIL import Image
+import numpy as np
 
 from . import prompts
 from executor import executor, Tool
-from llm import GPT4, AzureGPT, DepictQA, PerceptionVLMAgent, LlamaVisionAgent
+from llm import GPT4, AzureGPT, DepictQA, PerceptionVLMAgent, LlamaVisionAgent, DeepSeekR1
 
+from utils.ola_fuser import OLAFuser
 from utils.img_tree import ImgTree
 from utils.logger import get_logger
 from utils.misc import sorted_glob
@@ -224,6 +227,14 @@ class The4KAgent:
         #     silent=silent,
         #     system_message=prompts.system_message,
         # )
+
+        # Initialize DeepSeek 
+        self.deepseek = DeepSeekR1(
+            config_path=llm_config_path,
+            logger=self.qa_logger,
+            silent=silent,
+            system_message=prompts.system_message,
+        )
         
         self.depictqa = None
         if self.evaluate_degradation_by == "depictqa" or self.reflect_by == "depictqa":
@@ -383,7 +394,7 @@ class The4KAgent:
                 self.image_description = self.get_image_description()
 
             evaluation = self.evaluate_degradation()
-            agenda = self.extract_agenda(evaluation)
+            agenda = self.extract_agenda(evaluation)#['motion deblurring', 'super-resolution', 'super-resolution']
 
         if self.face_restoration or 'face restoration' in agenda:
             self.face_list = self.extract_face(self.cur_node["img_path"], self.faces_dir)
@@ -393,7 +404,8 @@ class The4KAgent:
         if not self.brightening and 'brightening' in agenda:
             agenda.remove('brightening')
 
-        plan = self.schedule(agenda)
+        plan = self.schedule(agenda) 
+        #plan = agenda #MwS
         self.work_mem["plan"]["initial"] = plan.copy()
         self._dump_summary()
         self.workflow_logger.info(f"Plan: {plan}")
@@ -634,7 +646,7 @@ class The4KAgent:
 
         if self.evaluate_degradation_by in {"vlmagent", "llama_vision"}:
             plan = self.schedule_updated_w_retrieval(degradations, agenda, self.image_description)
-        else:
+        else: # gpt4v or depictqa evaluation, we don't have image description, and the scheduling prompt is different
             if self.with_retrieval:
                 plan = self.schedule_w_retrieval(degradations, agenda, ps)
             else:
@@ -642,14 +654,12 @@ class The4KAgent:
                 
         return plan
     
-
     def schedule_w_retrieval(
-        self, degradations: list[Degradation], agenda: list[Subtask], ps: str
-    ) -> list[Subtask]:
+        self, degradations: list, agenda: list, ps: str
+    ) -> list:
         def check_order(schedule: object):
             assert isinstance(schedule, dict), "Schedule should be a dict."
-            assert set(schedule.keys()) == {"thought", "order"}, \
-                f"Invalid keys: {schedule.keys()}."
+            assert "order" in schedule, "Missing 'order' key."
             order = schedule["order"]
             assert set(order) == set(agenda), \
                 f"{order} is not a permutation of {agenda}."
@@ -659,95 +669,240 @@ class The4KAgent:
                 experience=self.schedule_experience
             ) + ps
         self.workflow_logger.info(f"prompt: {formated_prompt}")
-        schedule = self.gpt4(
-            prompt=prompts.schedule_w_retrieval_prompt.format(
-                degradations=degradations, agenda=agenda, 
-                experience=self.schedule_experience
-            ) + ps,
+        
+        schedule = self.deepseek(
+            prompt=formated_prompt,
             format_check=check_order,
         )
         self.workflow_logger.info(f"Response: {schedule}")
-        schedule = eval(schedule)
-        self.workflow_logger.info(f"Insights: {schedule['thought']}")
-        return schedule["order"]
+        
+        # DeepSeek adapter returns a string of the dictionary
+        schedule_dict = eval(schedule)
+        self.workflow_logger.info(f"Insights: {schedule_dict.get('thought', 'No thought provided')}")
+        return schedule_dict["order"]
     
 
     def reason_to_schedule(
-        self, degradations: list[Degradation], agenda: list[Subtask]
+        self, degradations: list, agenda: list
     ) -> str:
-        insights = self.gpt4(
+        response = self.deepseek(
             prompt=prompts.reason_to_schedule_prompt.format(
                 degradations=degradations, agenda=agenda
             ),
         )
-        self.workflow_logger.info(f"Insights: {insights}")
-        return insights
+        self.workflow_logger.info(f"Raw Response: {response}")
+        
+        
+        
+        # Our adapter returns a dictionary string. We extract just the "thought" for raw text insights.
+        try:
+            parsed_dict = eval(response)
+            if isinstance(parsed_dict, dict) and "thought" in parsed_dict:
+                insights = parsed_dict["thought"]
+                self.workflow_logger.info(f"Extracted Insights: {insights}")
+                return insights
+        except Exception:
+            pass
+            
+        return response
     
     
     def schedule_wo_retrieval(
-        self, degradations: list[Degradation], agenda: list[Subtask], ps: str
-    ) -> list[Subtask]:
+        self, degradations: list, agenda: list, ps: str
+    ) -> list:
         insights: str = self.reason_to_schedule(degradations, agenda)
 
         def check_order(order: object):
             assert isinstance(order, list), "Order should be a list."
             assert set(order) == set(agenda), f"{order} is not a permutation of {agenda}."
 
-        order = self.gpt4(
+        response = self.deepseek(
             prompt=prompts.schedule_wo_retrieval_prompt.format(
                 degradations=degradations, agenda=agenda, insights=insights
             ) + ps,
-            format_check=check_order,
         )
-        return eval(order)
+        
+        # Extract the list from the adapter's dictionary format
+        try:
+            parsed_response = eval(response)
+            if isinstance(parsed_response, dict) and "order" in parsed_response:
+                order_list = parsed_response["order"]
+                check_order(order_list)
+                return order_list
+        except Exception as e:
+            self.workflow_logger.error(f"Failed to parse order list: {e}")
+
+        # Fallback if DeepSeek outputs a raw list instead of a dict
+        order = eval(response)
+        check_order(order)
+        return order
+    
+    
+    # def schedule_w_retrieval(
+    #     self, degradations: list[Degradation], agenda: list[Subtask], ps: str
+    # ) -> list[Subtask]:
+    #     def check_order(schedule: object):
+    #         assert isinstance(schedule, dict), "Schedule should be a dict."
+    #         assert set(schedule.keys()) == {"thought", "order"}, \
+    #             f"Invalid keys: {schedule.keys()}."
+    #         order = schedule["order"]
+    #         assert set(order) == set(agenda), \
+    #             f"{order} is not a permutation of {agenda}."
+
+    #     formated_prompt = prompts.schedule_w_retrieval_prompt.format(
+    #             degradations=degradations, agenda=agenda, 
+    #             experience=self.schedule_experience
+    #         ) + ps
+    #     self.workflow_logger.info(f"prompt: {formated_prompt}")
+    #     schedule = self.gpt4(
+    #         prompt=prompts.schedule_w_retrieval_prompt.format(
+    #             degradations=degradations, agenda=agenda, 
+    #             experience=self.schedule_experience
+    #         ) + ps,
+    #         format_check=check_order,
+    #     )
+    #     self.workflow_logger.info(f"Response: {schedule}")
+    #     schedule = eval(schedule)
+    #     self.workflow_logger.info(f"Insights: {schedule['thought']}")
+    #     return schedule["order"]
     
 
+    # def reason_to_schedule(
+    #     self, degradations: list[Degradation], agenda: list[Subtask]
+    # ) -> str:
+    #     insights = self.gpt4(
+    #         prompt=prompts.reason_to_schedule_prompt.format(
+    #             degradations=degradations, agenda=agenda
+    #         ),
+    #     )
+    #     self.workflow_logger.info(f"Insights: {insights}")
+    #     return insights
+    
+    
+    # def schedule_wo_retrieval(
+    #     self, degradations: list[Degradation], agenda: list[Subtask], ps: str
+    # ) -> list[Subtask]:
+    #     insights: str = self.reason_to_schedule(degradations, agenda)
+
+    #     def check_order(order: object):
+    #         assert isinstance(order, list), "Order should be a list."
+    #         assert set(order) == set(agenda), f"{order} is not a permutation of {agenda}."
+
+    #     order = self.gpt4(
+    #         prompt=prompts.schedule_wo_retrieval_prompt.format(
+    #             degradations=degradations, agenda=agenda, insights=insights
+    #         ) + ps,
+    #         format_check=check_order,
+    #     )
+    #     return eval(order)
+    
+
+    # def schedule_updated_w_retrieval(
+    #     self, degradations: list[Degradation], agenda: list[Subtask], image_description: str
+    # ) -> list[Subtask]:
+    #     def check_order(schedule: object):
+    #         assert isinstance(schedule, dict), "Schedule should be a dict."
+    #         # assert set(schedule.keys()) == {"thought", "order"}, \
+    #         #     f"Invalid keys: {schedule.keys()}."
+    #         order = schedule["order"]
+    #         assert set(order) == set(agenda), \
+    #             f"{order} is not a permutation of {agenda}."
+
+    #     formated_prompt = prompts.schedule_updated_w_retrieval_prompt.format(
+    #             image_description=image_description,
+    #             degradations=degradations, agenda=agenda, 
+    #             experience=self.schedule_experience
+    #         )
+    #     self.workflow_logger.info(f"prompt: {formated_prompt}")
+    #     if self.evaluate_degradation_by == "llama_vision":
+    #         schedule_inputs = self.perception_agent.prepare_inputs(image_path=[self.cur_node["img_path"]], # we also input the image for scheduling in llama_vision_agent, as it can do better scheduling with visual input
+    #                                                     prompts=[prompts.llama_vision_agent_plan_system_message.format(
+    #                                                     image_description=self.image_description,
+    #                                                     degradations=degradations,
+    #                                                     tasks=agenda,
+    #                                                     experience=self.schedule_experience
+    #                                                     )])
+    #         schedule = self.perception_agent.plan(inputs=schedule_inputs, agenda=agenda, max_new_tokens=1600)
+    #         self.workflow_logger.info(f"Response: {schedule}")
+    #         schedule["order"] = schedule["plan"]
+    #         # Release memory
+    #         del schedule_inputs
+    #         gc.collect()
+    #         torch.cuda.empty_cache()
+    #     else: # for vlmagent, we use gpt4 for scheduling with retrieval
+    #         schedule = self.gpt4(
+    #             prompt=prompts.schedule_updated_w_retrieval_prompt.format(
+    #                 image_description=image_description,
+    #                 degradations=degradations, agenda=agenda, 
+    #                 experience=self.schedule_experience
+    #             ),
+    #             format_check=check_order,
+    #         )
+    #         self.workflow_logger.info(f"Response: {schedule}")
+    #         schedule = eval(schedule)
+    #         self.workflow_logger.info(f"Insights: {schedule['thought']}")
+    #     return schedule["order"]
+
     def schedule_updated_w_retrieval(
-        self, degradations: list[Degradation], agenda: list[Subtask], image_description: str
-    ) -> list[Subtask]:
+        self, degradations: list, agenda: list, image_description: str
+    ) -> list:
         def check_order(schedule: object):
             assert isinstance(schedule, dict), "Schedule should be a dict."
-            # assert set(schedule.keys()) == {"thought", "order"}, \
-            #     f"Invalid keys: {schedule.keys()}."
+            assert set(schedule.keys()) == {"thought", "order"}, \
+                f"Invalid keys: {schedule.keys()}."
             order = schedule["order"]
             assert set(order) == set(agenda), \
                 f"{order} is not a permutation of {agenda}."
 
-        formated_prompt = prompts.schedule_updated_w_retrieval_prompt.format(
+        formatted_prompt = prompts.schedule_updated_w_retrieval_prompt.format(
                 image_description=image_description,
                 degradations=degradations, agenda=agenda, 
                 experience=self.schedule_experience
             )
-        self.workflow_logger.info(f"prompt: {formated_prompt}")
+        self.workflow_logger.info(f"prompt: {formatted_prompt}")
+
         if self.evaluate_degradation_by == "llama_vision":
-            schedule_inputs = self.perception_agent.prepare_inputs(image_path=[self.cur_node["img_path"]], 
-                                                        prompts=[prompts.llama_vision_agent_plan_system_message.format(
-                                                        image_description=self.image_description,
-                                                        degradations=degradations,
-                                                        tasks=agenda,
-                                                        experience=self.schedule_experience
-                                                        )])
+            schedule_inputs = self.perception_agent.prepare_inputs(
+                image_path=[self.cur_node["img_path"]], 
+                prompts=[prompts.llama_vision_agent_plan_system_message.format(
+                    image_description=self.image_description,
+                    degradations=degradations,
+                    tasks=agenda,
+                    experience=self.schedule_experience
+                )]
+            )
             schedule = self.perception_agent.plan(inputs=schedule_inputs, agenda=agenda, max_new_tokens=1600)
             self.workflow_logger.info(f"Response: {schedule}")
             schedule["order"] = schedule["plan"]
-            # Release memory
+            
+            import gc
+            import torch
             del schedule_inputs
             gc.collect()
             torch.cuda.empty_cache()
-        else:
-            schedule = self.gpt4(
-                prompt=prompts.schedule_updated_w_retrieval_prompt.format(
-                    image_description=image_description,
-                    degradations=degradations, agenda=agenda, 
-                    experience=self.schedule_experience
-                ),
+
+        else: #self.evaluate_degradation_by == "deepseek":
+            self.workflow_logger.info("Using DeepSeek R1 for scheduling...")
+            # Calls the __call__ method of our new DeepSeekR1 class
+            schedule = self.deepseek(
+                prompt=formatted_prompt,
                 format_check=check_order,
             )
             self.workflow_logger.info(f"Response: {schedule}")
             schedule = eval(schedule)
             self.workflow_logger.info(f"Insights: {schedule['thought']}")
-        return schedule["order"]
 
+        # else: 
+        #     # gpt4 fallback
+        #     schedule = self.gpt4(
+        #         prompt=formatted_prompt,
+        #         format_check=check_order,
+        #     )
+        #     self.workflow_logger.info(f"Response: {schedule}")
+        #     schedule = eval(schedule)
+        #     self.workflow_logger.info(f"Insights: {schedule['thought']}")
+            
+        return schedule["order"]
 
     def tool_selection(self, subtask: Subtask, toolbox: list[Tool], max_side: int) -> list[Tool]:
         """Select appropriate tools from toolbox based on profile, subtask, and resolution."""
@@ -834,6 +989,7 @@ class The4KAgent:
         cur_img = cv2.imread(self.cur_node["img_path"])
         img_shape = cur_img.shape[:2]
         max_side = max(img_shape)
+
         updated_toolbox = self.tool_selection(subtask, toolbox, max_side)
 
         for tool in updated_toolbox:
@@ -843,6 +999,10 @@ class The4KAgent:
             output_dir = tool_dir / "0-img"
             output_dir.mkdir(parents=True)
 
+            self.workflow_logger.info(
+            f"Tool info: {tool}"
+            )
+            
             # invoke tool
             if cache is None:
                 tool(
@@ -908,7 +1068,7 @@ class The4KAgent:
             f"{self._img_nickname(self.cur_node['img_path'])} "
             f"with quality score {best_img_score}.")
             
-        return success
+        return success 
     
     
     def evaluate_tool_result_onetime(self, candidates: list[Path]) -> tuple[Path, float]:
@@ -929,19 +1089,22 @@ class The4KAgent:
 
         if self.reflect_by == "hpsv2+metric":
             metric_scores = [compute_iqa_metric_score(p) for p in candidate_paths]
-            # metric_scores = compute_iqa_metric_score_batch(candidate_paths)
+            #metric_scores = compute_iqa_metric_score_batch(candidate_paths)
+ 
 
         import hpsv2
         hps_scores = hpsv2.score(candidate_paths, self.image_description, hps_version="v2.1")
         hps_scores = [float(s) for s in hps_scores]
 
+
+        out_file = ''
         if self.reflect_by == "hpsv2+metric":
             result = [h + m for h, m in zip(hps_scores, metric_scores)]
             out_file = os.path.join(candidates_tmp_dir, "result_scores_with_metrics.txt")
             with open(out_file, "w", encoding="utf-8") as f:
                 for cand, h, m, o in zip(candidates, hps_scores, metric_scores, result):
                     name = self._get_name_stem(cand.parents[1].name) if len(cand.parents) > 1 else "unknown"
-                    f.write(f"image_{name}, HPSv2: {h:.6f}, Metric: {m:.6f}, Overall: {o:.6f}\n")
+                    f.write(f"image_{name}, HPSv2: {h:.6f}, Metric: {m:.6f}, Overall: {o:.6f}\n")  
         else:
             result = hps_scores
             out_file = os.path.join(candidates_tmp_dir, "result_scores.txt")
@@ -950,6 +1113,8 @@ class The4KAgent:
                     name = self._get_name_stem(cand.parents[1].name) if len(cand.parents) > 1 else "unknown"
                     f.write(f"image_{name}, {s:.6f}\n")
 
+        self.workflow_logger.info(f'temp:: {candidates_tmp_dir}')
+        
         best_idx, best_score = max(enumerate(result), key=lambda x: x[1])
         best_image = candidates[best_idx]
         # Release memory

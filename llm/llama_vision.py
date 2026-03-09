@@ -17,8 +17,8 @@ from .base_llm import BaseLLM
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 
-# MODEL_ID = "meta-llama/Llama-3.2-11B-Vision-Instruct"
-MODEL_ID = "unsloth/Llama-3.2-11B-Vision-Instruct-bnb-4bit"  # for low GPU vram
+MODEL_ID = "meta-llama/Llama-3.2-11B-Vision-Instruct"
+#MODEL_ID = "unsloth/Llama-3.2-11B-Vision-Instruct-bnb-4bit"  # for low GPU vram
 
 
 class Score(BaseModel):

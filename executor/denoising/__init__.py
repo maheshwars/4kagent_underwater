@@ -16,6 +16,6 @@ denoising_toolbox = [
     MPRNet(subtask=subtask),
     MAXIM(subtask=subtask),
     Restormer(subtask=subtask),
-    NAFNet(subtask=subtask),
+    #NAFNet(subtask=subtask),       #notworking
     # AutoDIR(subtask=subtask),
 ]

@@ -16,8 +16,8 @@ Simple Baselines for Image Restoration
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from basicsr.models.archs.arch_util import LayerNorm2d
-from basicsr.models.archs.local_arch import Local_Base
+# from basicsr.models.archs.arch_util import LayerNorm2d
+from local_arch import Local_Base
 
 class SimpleGate(nn.Module):
     def forward(self, x):
@@ -79,6 +79,21 @@ class NAFBlock(nn.Module):
 
         return y + x * self.gamma
 
+
+
+class LayerNorm2d(nn.Module):
+    def __init__(self, num_features, eps=1e-6):
+        super(LayerNorm2d, self).__init__()
+        self.weight = nn.Parameter(torch.ones(num_features))
+        self.bias = nn.Parameter(torch.zeros(num_features))
+        self.eps = eps
+
+    def forward(self, x):
+        u = x.mean(1, keepdim=True)
+        s = (x - u).pow(2).mean(1, keepdim=True)
+        x = (x - u) / torch.sqrt(s + self.eps)
+        x = self.weight[:, None, None] * x + self.bias[:, None, None]
+        return x
 
 class NAFNet(nn.Module):
 

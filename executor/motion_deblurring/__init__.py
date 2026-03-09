@@ -117,11 +117,11 @@ class Turtle(Tool):
 subtask = 'motion_deblurring'
 motion_deblurring_toolbox = [
     Restormer(subtask=subtask), 
-    MPRNet(subtask=subtask),
-    MAXIM(subtask=subtask),
+    MPRNet(subtask=subtask),    
+    MAXIM(subtask=subtask),      
     XRestormer(subtask=subtask),
-    NAFNet(subtask=subtask),
-    EVSSM(),
+    NAFNet(subtask=subtask),    
+    #EVSSM(),                    #not working
     # AdaRevD(),
     # FFTformer(),
     # UFPDeblur(),

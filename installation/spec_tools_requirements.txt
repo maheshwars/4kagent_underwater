@@ -15,12 +15,12 @@ fsspec==2025.2.0
 ftfy==6.2.3
 git+https://github.com/crowsonkb/k-diffusion.git
 GitPython==3.1.44
-gradio
+gradio==4.44.1
 huggingface-hub==0.25.2
 imageio==2.35.1
 imageio-ffmpeg==0.4.2
-jax==0.4.13
-jaxlib==0.4.13
+jax==0.4.17
+jaxlib==0.4.17
 kornia==0.7.3
 lmdb==1.6.2
 lpips==0.1.4
@@ -33,14 +33,14 @@ opencv-python==4.11.0.86
 pandas==2.0.3
 pillow
 # protobuf==4.25.6
-protobuf==3.20
+protobuf
 pytorch-lightning
 pyiqa==0.1.13
 requests
 scikit-image==0.21.0
 scipy==1.10.1
 sentencepiece==0.2.0
-tensorboard==2.13.0
+tensorboard
 tensorflow
 tifffile==2023.7.10
 timm==1.0.14

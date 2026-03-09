@@ -1,6 +1,6 @@
 GPT:
   API_KEY: ""
-  MODEL: "gpt-4-turbo"
+  MODEL: "gpt-4o"
   MAX_TOKENS: 3000
   TEMPERATURE: 0.0
 

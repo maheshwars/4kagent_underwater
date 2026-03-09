@@ -57,6 +57,8 @@ def main():
         )
 
         agent.run()
+
+        del agent
         gc.collect()
         torch.cuda.empty_cache()
 

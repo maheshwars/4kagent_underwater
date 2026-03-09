@@ -232,7 +232,7 @@ class OSEDiff(Tool):
             "--i", self.input_dir,
             "--output_dir", self.output_dir,
             "--osediff_path", str(project_root / "executor/super_resolution/tools/OSEDiff/preset/models/osediff.pkl"),
-            "--pretrained_model_name_or_path", "stabilityai/stable-diffusion-2-1-base",
+            "--pretrained_model_name_or_path", "Manojb/stable-diffusion-2-1-base",
             "--ram_ft_path", str(project_root / "pretrained_ckpts/OSEDiff/DAPE/DAPE.pth"),
             "--ram_path", str(project_root / "pretrained_ckpts/OSEDiff/RAM/ram_swin_large_14m.pth"),
             "--vae_decoder_tiled_size", "170"
@@ -255,7 +255,7 @@ class OSEDiff_2x(Tool):
             "--output_dir", self.output_dir,
             "--upscale", "2",
             "--osediff_path", str(project_root / "executor/super_resolution/tools/OSEDiff/preset/models/osediff.pkl"),
-            "--pretrained_model_name_or_path", "stabilityai/stable-diffusion-2-1-base",
+            "--pretrained_model_name_or_path", "Manojb/stable-diffusion-2-1-base",
             "--ram_ft_path", str(project_root / "pretrained_ckpts/OSEDiff/DAPE/DAPE.pth"),
             "--ram_path", str(project_root / "pretrained_ckpts/OSEDiff/RAM/ram_swin_large_14m.pth"),
             "--vae_decoder_tiled_size", "170"
@@ -278,7 +278,7 @@ class OSEDiff_16x(Tool):
             "--output_dir", self.output_dir,
             "--upscale", "16",
             "--osediff_path", str(project_root / "executor/super_resolution/tools/OSEDiff/preset/models/osediff.pkl"),
-            "--pretrained_model_name_or_path", "stabilityai/stable-diffusion-2-1-base",
+            "--pretrained_model_name_or_path", "Manojb/stable-diffusion-2-1-base",
             "--ram_ft_path", str(project_root / "pretrained_ckpts/OSEDiff/DAPE/DAPE.pth"),
             "--ram_path", str(project_root / "pretrained_ckpts/OSEDiff/RAM/ram_swin_large_14m.pth"),
             "--vae_decoder_tiled_size", "170"
@@ -300,7 +300,7 @@ class PISASR(Tool):
             "--input_image", self.input_dir,
             "--output_dir", self.output_dir,
             "--pretrained_path", str(project_root / "pretrained_ckpts/PiSA-SR/pisa_sr.pkl"),
-            "--pretrained_model_path", "stabilityai/stable-diffusion-2-1-base",
+            "--pretrained_model_path", "Manojb/stable-diffusion-2-1-base",
             "--vae_decoder_tiled_size", "170",
             "--default"
         ]
@@ -322,7 +322,7 @@ class PISASR_2x(Tool):
             "--output_dir", self.output_dir,
             "--upscale", "2",
             "--pretrained_path", str(project_root / "pretrained_ckpts/PiSA-SR/pisa_sr.pkl"),
-            "--pretrained_model_path", "stabilityai/stable-diffusion-2-1-base",
+            "--pretrained_model_path", "Manojb/stable-diffusion-2-1-base",
             "--vae_decoder_tiled_size", "170",
             "--default"
         ]
@@ -344,7 +344,7 @@ class PISASR_16x(Tool):
             "--output_dir", self.output_dir,
             "--upscale", "16",
             "--pretrained_path", str(project_root / "pretrained_ckpts/PiSA-SR/pisa_sr.pkl"),
-            "--pretrained_model_path", "stabilityai/stable-diffusion-2-1-base",
+            "--pretrained_model_path", "Manojb/stable-diffusion-2-1-base",
             "--vae_decoder_tiled_size", "170",
             "--default"
         ]
@@ -365,7 +365,7 @@ class PISASRPSNR(Tool):
             "--input_image", self.input_dir,
             "--output_dir", self.output_dir,
             "--pretrained_path", str(project_root / "pretrained_ckpts/PiSA-SR/pisa_sr.pkl"),
-            "--pretrained_model_path", "stabilityai/stable-diffusion-2-1-base",
+            "--pretrained_model_path", "Manojb/stable-diffusion-2-1-base",
             "--lambda_pix", "1.0",
             "--lambda_sem", "0.0",
             "--align_method", "wavelet"
@@ -388,7 +388,7 @@ class PISASRPSNR_2x(Tool):
             "--output_dir", self.output_dir,
             "--upscale", "2",
             "--pretrained_path", str(project_root / "pretrained_ckpts/PiSA-SR/pisa_sr.pkl"),
-            "--pretrained_model_path", "stabilityai/stable-diffusion-2-1-base",
+            "--pretrained_model_path", "Manojb/stable-diffusion-2-1-base",
             "--lambda_pix", "1.0",
             "--lambda_sem", "0.0",
             "--align_method", "wavelet"
@@ -430,38 +430,38 @@ class HMA_2x(BasicSRModel):
 
 subtask = 'super_resolution'
 sr_toolbox = [
-    DiffBIR(),
-    XRestormer(subtask=subtask),
+    #DiffBIR(), #not working
+    XRestormer(subtask=subtask), 
     SwinIR(subtask=subtask, pretrained_on='gan'),
     SwinIR(subtask=subtask, pretrained_on='psnr'),
     HATPSNR(),
     HATGAN(),
-    OSEDiff(),
-    PISASR(),
+    OSEDiff(), 
+    #PISASR(), #
     SwinFIR(),
-    NAFNet(subtask=subtask),
-    HMA(),
-    # DRCT(),
-    # PISASRPSNR(),
+    #NAFNet(subtask=subtask), #not working
+    #HMA(), #not working
+    DRCT(), 
+    # PISASRPSNR(), #
 ]
 
 
 sr_toolbox_2x = [
-    DiffBIR_2x(),
+    #DiffBIR_2x(),  #not working
     SwinIR_2x(subtask=subtask, pretrained_on='gan'),
     SwinIR_2x(subtask=subtask, pretrained_on='psnr'),
     HATPSNR_2x(),
-    OSEDiff_2x(),           
-    PISASR_2x(),
+    #OSEDiff_2x(),   #not working        
+    #PISASR_2x(),    #not worlong 
     SwinFIR_2x(),
-    NAFNet_2x(subtask=subtask),
+    #NAFNet_2x(subtask=subtask),  #not worlong 
     HMA_2x(),
-    # PISASRPSNR_2x(),
+    # PISASRPSNR_2x(), #
 ]
 
 
 sr_toolbox_16x = [
-    # DiffBIR_16x(),
-    OSEDiff_16x(),
-    PISASR_16x()
+    # DiffBIR_16x(), #
+    #OSEDiff_16x(),   #not working
+    #PISASR_16x()   #not working
 ]

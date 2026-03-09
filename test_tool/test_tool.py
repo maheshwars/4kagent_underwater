@@ -4,11 +4,13 @@ import shutil
 from pathlib import Path
 from time import localtime, strftime
 
-from executor import executor
-from utils.custom_types import Subtask, ToolName
 
 project_root = Path(__file__).resolve().parent.parent   # 4kagent project root path
 sys.path.append(str(project_root))
+
+from executor import executor
+from utils.custom_types import Subtask, ToolName
+
 
 
 def test_a_tool(ori_input_path: Path, subtask: Subtask, tool_name: ToolName):

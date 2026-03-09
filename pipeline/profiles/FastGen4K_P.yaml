@@ -1,15 +1,15 @@
 Name: FastGen4K-P
 
-PerceptionAgent: depictqa  
+PerceptionAgent: llama_vision   
 Reflection: hpsv2+metric  
 
 Upscale4K: true
 ScaleFactor: null
 RestoreOption: null
 
-FaceRestore: true
+FaceRestore: false
 Brightening: false
 
 RestorePerference: Perception
-
+  
 Fast4kSideThres: 1024

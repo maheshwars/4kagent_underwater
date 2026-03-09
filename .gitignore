@@ -16,15 +16,8 @@ DepictQA/
 
 
 # Datasets
-dataset/DIV4K_50/
-dataset/RealBlur/
-dataset/RealSRSet/
-dataset/SIDD/
-dataset/remote_sensing/
-dataset/Face_Images/
-dataset/basedata
-dataset/StableSR_testsets
-dataset/Classic_SR
+dataset/
+*.zip
 
 
 # Model git info
